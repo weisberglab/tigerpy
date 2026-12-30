@@ -1,278 +1,194 @@
-# TIGER: Targeted Integrative Genetic Element Retriever
+# tigerpy
 
-**Version:** 2  
-**Authors and Contributors:** Catherine Mageeney, Corey Hudson, Steven Yu, Ellis Torrance, Kelly Williams
+## AI Disclaimer: This rewrite was entirely written by Claude using Opus 5 and verified by humans.
 
+A Python rewrite of [TIGER 2.1](https://github.com/sandialabs/TIGER), the tool
+BEAV uses to find integrative and conjugative elements (ICEs), prophages and
+IMEs in bacterial genomes.
 
-## Table of Contents
-- [Citations](#Citations)
-- [Software Description](#Description)
-- [Software Dependencies](#Dependencies)
-- [Installation](#Installation)
-- [Usage Guide](#Guide)
-- [Contact](#contact)
-
-
-## Citations
-If you're using this software in a publication, please cite:
-1. Mageeney CM, Trubl G, Williams KP. 2022. Improved mobilome delineation in fragmented genomes. *Front Bioinform* doi: [10.3389/fbinf.2022.866850](https://doi.org/10.3389/fbinf.2022.866850)
-2. Yu SL, Mageeney CM, Shormin F, Ghaffari N, Williams KP. Speeding genomic island discovery through systematic design of reference database composition. PLoS One. 2024 Mar 13;19(3):e0298641. doi: 10.1371/journal.pone.0298641.
-3. Mageeney CM, Lau BY, Wagner JW, Hudson CM, Schoeniger JS, Krishnakumar R, Williams KP. 2020. New candidates for regulated gene integrity revealed through precise mapping of integrative genetic elements. *Nucleic Acids Research* 48(8):4052-4065 (doi: [10.1093/nar/gkaa156](https://doi.org/10.1093/nar/gkaa156))
-4. Hudson CM, Lau BY, Williams KP. 2015. Islander: a database of precisely mapped genomic islands in tRNA and tmRNA genes. *Nucleic Acids Research* V43(D1):D48–D53 (doi: [10.1093/nar/gku1072](https://doi.org/10.1093/nar/gku1072))
-
-## Software Description
-Within this repository are two main programs: Islander and TIGER. These two programs use different methodology for identifying putative integrative genetic elements in genomic assemblies.
-### Islander
-To identify genomic islands the Islander software looks for tyrosine integrase genes located within either a tmRNA or tRNA gene. It first identifies tRNA and tmRNA genes using tRNAscan-SE and ARAGORN. It then identifies nearby integrases (excluding Xer and integron subclasses) using an integrase specific HMM with HMMER3. Each identified tRNA or tmRNA then serves as BLASTN query in a search for the t(m)RNA gene fragment that marks the other end of the putative integrated genomic island. Each candidate island is then subjected to a series of tests to determine whether they represent true integrative genomic islands (see image below).
-<p align="center">
-  <img src=image-1.png />
-</p>
-
-<sub> Graphical Description of the Islander algorithm. (A and B) Population Phase: tRNA and tmRNA genes (tDNAs), tDNA fragments and integrase genes (ints) are mapped on the chromosome, and each int-bearing interval between a tDNA and its cognate fragments is considered a candidate island. (C) Filtering Phase: Candidates pass through several filters, including tests for an integrase gene, correct fragment/tDNA orientation and length. (D) Resolution Phase: Multiple candidates at the same tDNA are resolved, disallowing overlaps and identifying tandem arrays where each island in the array has its own tDNA fragment and integrase gene. (Image (c) CM Hudson et. al, 2015)<sub>
-
-### TIGER and TIGER2
-TIGER uses the sequences 15kb to the left and right of the integrase gene midpoint to query against a BLAST database of species-specific reference genomes to search for query sequences in close proximity which signify the absence of an integrated genetic island and an aproximate attB sequence or, the site of putative island integration. 
-<p align="center">
-  <img src=image-2.png />
-</p>
-
-<sub> Graphical description of TIGER's usage of ping-pong BLAST for integrated genetic element (IGE) discovery. The corresponding regions of an IGE-bearing and uninterrupted reference genome pair (A) produce a sequence alignment pattern (B). Strand crossover presumably occurs with the direct repeat block (yellow). In TIGER (C), the first BLAST simultaneously locates the int-proximal end of the IGE and the attB, and the second locates the distal end of the IGE. (Image (c) CM Mageeney et. al, 2020)<sub>
-
-TIGER2 improves on TIGER by enabling integrated genomic element identification in cases where the whole putative island sequence is not present on a singular scaffold/contig. Ultimately, the TIGER2 update introduces two new “split” modes that yield split GIs, in addition to the intact GIs. “CircleOrigin” mode finds split GIs that wrap around the origin of a circular replicon. “Cross” mode detects split GIs with termini on separate scaffolds in an incomplete assembly. 
-<p align="center">
-  <img src=image-3.png />
-</p>
-
-<sub> Graphical Demonstration of Fragmented Islands which Can be Identified with Tiger2. The same circular chromosome with 3 (colored) GIs is shown with a complete (A,B) or fragmented assembly (C). With complete assembly, if the origin of the linearized sequence of the circle is randomly chosen, it will occasionally fall within a GI, splitting the GI (B). Yields are shown for the various TIGER modes. The original mode can only find intact GIs on a single scaffold, while the new modes, CircleOrigin (applied to complete assemblies) and Cross (applied to fragmented assemblies), can additionally find the split islands. Because TIGER focuses on GI-flanking sequences, the Cross-mode call for a multiply split GI (red in panel C) will only include the terminal fragments and exclude middle GI fragments. (Image (c) CM Mageeney et. al, 2022)<sub>
-
-## Software Dependencies
-TIGER requires the following programs to be available as system-wide executables and has been tested with the following software versions. We reccomend installing these packages and their dependencies using conda (instructions: [Installation](#installation)).
-
-- Prokka v1.11 (https://github.com/tseemann/prokka)
-- PfTools v3 (https://github.com/sib-swiss/pftools3)
-- tRNAscan-SE 2.0 (https://github.com/UCSC-LoweLab/tRNAscan-SE)
-- Perl IPC::Run3 
-
-## Installation
-This tutorial recommends that you have a working version of Anaconda or Miniconda (Miniconda is suggested: https://docs.anaconda.com/miniconda/) to properly install all dependencies.
-
-```bash
-#Create a conda environment for Tiger
-conda create --name Tiger
-
-#load your new environment
-
-conda activate Tiger
-
-# install prokka. Note, prokka has a known bug with conda that you must address by editing its code 
-# base. See instructions below.
-
-    conda install -c conda-forge -c bioconda -c defaults prokka
-
-#setup/update prokka databases
-
-    prokka --setupdb
-
-#Install pftools
-
-    conda install bioconda::pftools
-
-#Install tRNA-Scan
-
-    conda install bioconda::trnascan-se
-
-#Install Perl modules
-
-    conda install bioconda::perl-ipc-run3
-
-#Install Git (if not already available on your system)
-
-    conda install anaconda::git
-
-# download Tiger repository from GitHub
-
-    git clone https://github.com/sandialabs/TIGER.git
-
-# Optional: We recomend adding the path of TIGER/bin to your bash profile to avoid having to call the
-# full program during use. We always advise making a copy of your bash profile before making any 
-# edits as a typo may have severe consequences.
-
-# ensure the execultables in the TIGER repository have executable permission on your system
-    
-    cd <path to TIGER folder>/bin
-
-    chmod +x *
-
-#install wget if not available on your system
-    
-    conda install anaconda::wget
-
-# get PFAM_A hmm database from NCBI: this is an OLD PFAM database (v25.0) if you want another 
-# version, you can change it in the ftp path below (note, this is the version that is suggested to
-# use with TIGER per https://doi.org/10.3389/fbinf.2022.866850). This database must be installed to 
-# "Path to Tiger Folder"/db as PFAM-A.hmm
-
-    wget https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam25.0/Pfam-A.hmm.gz -o <path to TIGER folder>/db/Pfam-A.hmm.gz
-
-# install gzip if not already available on your system
-    
-    conda install conda-forge::gzip
-
-# uncompress PFAM database:
-
-    gunzip <path to TIGER folder>/db/Pfam-A.hmm.gz
-
-#IMPORTANT: Fix a bug in Prokka:
-# This bug has been reported in several forums without an easy solve given. 
-# What's happening is that the prokka main script is unable to correctly parse the version
-# number of bioperl that it retrieves with conda (giving the error: ‘Argument "1.7.8" isn't 
-# numeric in numeric lt (<))’; it thus exits Prokka immediately. A "quick and ugly" fix is to
-# hash out the lines in their code that are doing this check. So, in the prokka script
-# (at "path to your conda distribution"/envs/"conda env name"/bin/prokka) add a hash
-# (#) to the beginning of lines 256-259 like so:
-
-    "#my $minbpver = "1.006002"; # for Bio::SearchIO::hmmer3"
-    "#my $bpver = $Bio::Root::Version::VERSION;"
-    "#msg("You have BioPerl $bpver");"
-    "#err("Please install BioPerl $minbpver or higher") if $bpver < #$minbpver;"
-
-# We recommend using either nano or vim to make these changes
+It replaces about 25 Perl scripts and the bash loop at the end of
+nf-core-beav's TIGER module with one installable package and one command.
 
 ```
-
-
-## Usage Guide
-
-### Islander Requirements:
- The only requirement of Islander is an output directory containing a single genomic file in fasta format with a '.fa' subscript.
-
- ***
- *Islander Flags:*
- - '-outDir':    Output directory. Default: same directory as GENOME_FASTA_FILE.
- - '-tax':       Taxonomic info for query genome. Enter file in outDir containing 
-               NCBI taxonomy string with a '.tax' subscript, or use B for Bacteria, 
-               A for Archaea, M for Mycoplasmatales/Entomoplasmatales, G for 
-               Gracilibacteria/candidate division SR1. Automatically sets -gencode. 
-               Default: B.
- - '-gencode':   Genetic code table (see NCBI). Default: 11
- - '-nickname':  Brief name for genome (as might be used to start a locus_tag).
- - '-criterion': Basis for overlap resolution, 3 options: random, score (7-test
-               false positive formula), deltaGC. Default = score.
- - '-virus':     Comma-separated list of entries assigned as viruses.
- - '-complete':  Consider genome complete and categorize replicons. Default:
-                consider genome incomplete and call all entries contigs.
- - '-force':     Overwrite current output files. Default: leave existing files.
- - '-cpu':       Number of cpus to use. Default: 2.
- - '-tateronly': Toggle to exit after running tater.pl annotator. Default: off.
- - Additional options: '-help', '-version', '-verbose', '-authors', '-license'
-***
-
-Executing Islander Example:
-
-From your Conda Environment:
-```bash
-conda activate Tiger
+tigerpy run \
+  --fna genome.fna --gff bakta.gff3 --faa bakta.faa \
+  --db  /path/to/TIGER-TIGER2.1/db \
+  --blastdb /path/to/reference_db \
+  --prefix mystrain --cpu 8
 ```
 
-```bash
-cd <path to out directory containing singular .fa file> ; islander.pl -verbose <fasta file name>
+That writes `mystrain_TIGER2_final.table.out` in the same format BEAV already
+consumes, plus the intermediate GFFs under `TIGER2/`.
+
+`--db` is the upstream TIGER 2.1 database directory. Nothing in it is written
+to, so `Pfam-A.hmm` can simply live there as `<db>/Pfam-A.hmm` and be read in
+place; `--pfam` is only needed if you keep it somewhere else.
+
+## What changed, and why
+
+### prokka is gone
+
+This was the cause of the empty output. `tater.pl` runs prokka to annotate the
+genome, then `dom_to_gff.pl` joins HMMER's results back to the GFF by matching
+HMMER target names against `/\tCDS\t.*ID=([^;]+)/`. Those two names only agree
+if the `.faa` headers are the GFF's `ID=` values. They are not:
+
+* in the isolated run in `tiger.zip`, `TIGER2/protein/protein.gff` is **0
+  bytes** — `run_tiger.sh` never creates it — so the lookup table is empty;
+* in nf-core-beav the file is created, but it is Bakta's GFF3, whose CDS lines
+  carry `locus_tag=GKPCFL_00001` and `ID=...` values that do not match the
+  `.faa` headers.
+
+Either way Perl autovivifies the missing entries, `tater.log` fills with
+`Use of uninitialized value in addition (+) at dom_to_gff.pl line 27`,
+`protein.pfam.gff` comes out with empty contig/start/end columns, and the
+island search has nothing to work with. The final table ends up empty.
+
+`tigerpy.annotate` replaces that join. It chooses the attribute that actually
+matches the FASTA headers — trying `ID`, `locus_tag`, `protein_id`, `Name`,
+`old_locus_tag`, `transcript_id`, `gene_id`, and stripping Bakta's
+`gnl|Bakta|` prefixes — and requires 80% of proteins to match before it will
+use a key. If nothing matches it says so and stops, instead of producing an
+empty table. On the C58 test data it reports:
+
 ```
-<sub> Note: if you made the "path to TIGER"/bin a system-wide executable by enabling execute with chmod and adding the path to your bash profile, you will not need to specify perl (perl "path to TIGER"/bin/islander.pl) or use the path to the script in your launch command. If not, you will need to call the program as: cd "path to out directory containing singular .fa file" ; perl "path to TIGER"/bin/islander.pl -verbose <fasta file name><sub>
-
-To rerun this program: delete genome.stats
-
-### TIGER Requirements:
-TIGER requires a singular genomic or metagenomic file in fasta format ('.fa' subscript) in an output directory and a BLAST database of species specific reference genomes. See https://github.com/sandialabs/SmartDBs for instructions on generating this database. Alternatively, if you only need a BLAST database for a single/few species you can reach out to Kelly Williams (kpwilli at sandia dot gov) or Katie Mageeney (cmmagee at sandia dot gov) for assisance. Please provide the GTDB taxonomic name for your species as well as the link to either a DropBox or GoogleDrive Folder for the database to be deposited in.
-
-***
-*TIGER Flags:*
- - '-fasta':    Genomic fasta DNA sequence file.
- - '-db':   Blast database of reference genomes, absolute path.
- - '-search':   Search type. Specify island or IS. Default: island.
- - '-tax':  Taxonomic info for query genome. Enter name of a file containing 
-    NCBI taxonomy string, or use B for Bacteria, A for Archaea, M for 
-    Mycoplasmatales/Entomoplasmatales, G for Gracilibacteria/candidate
-    division SR1. Automatically sets -gencode. Default: B.
- - '-gencode':  Genetic code table to use (see NCBI). Default: 11.
- - '-nickname': Brief name for genome (as might be used to start a locus_tag).
- - '-circle':   Specify C if all genomic DNA sequences are circular, L if all DNAs 
-    are linear, or a filename for a tab-delimited file of query and 
-    circularity (eg. acc.vers[tab]circular/linear). Default: C.
- - '-cross':    Three options: intact, cross, or circleOrigin. Default: intact. 
- - '-complete': Consider genome complete and categorize replicons. Default:
-             consider genome incomplete and call all entries contigs.
- - '-qlen':     Query length for islands. Default: 15000 (3000 is always used
-                in the second pass test for IS's that rule out island artifacts).
- - '-force':    Overwrite current output files. Default: leave existing files.
- - '-outDir':   Output directory. Default: same directory as GENOME_FASTA_FILE.
- - '-cpu':      Number of cpus to use. Default: 1.
- - Additional options: '-help', '-version', '-verbose', '-authors', '-license'
-***
-
-Executing TIGER Example:
-
-From your Conda Environment:
-```bash
-conda activate Tiger
+joined 5276/5276 proteins to GFF CDS features on attribute 'locus_tag' (100.0%)
 ```
 
-```bash
-cd <path to out directory containing singular .fa file> ; tiger.pl -verbose -db <path to reference genome database and database prefix> -fasta <fasta file name>
+The genome is annotated once, by whatever the pipeline already ran, and TIGER
+uses that annotation everywhere — including inside `typing`, which used to run
+prokka again on every island.
+
+### One ARAGORN
+
+TIGER 2.1 needs two incompatible ARAGORN versions: `introns.pl` calls a
+bundled `aragorn1.1`, compiled from `aragorn1.1.6.c` at install time, and
+parses its `TI` lines; everything else calls `aragorn1.2.40`. tigerpy uses
+**1.2.41 only** (any 1.2.36 or newer; `external.check_aragorn` enforces it)
+and reads intron calls from the 1.2 `(cct)i(38,237)` notation, which carries
+the same two numbers the `TI` line did.
+
+The tmRNA output is byte-identical to the recorded Perl run, so nothing is
+lost there. The one visible consequence is in `introns.gff`: 1.1 called the
+C58 intron-bearing tRNA `[688647,688962]` and 1.2 calls it `[688648,688961]`,
+which moves `gpi_L`, `gpi_R` and `j_site` by a base or two. The emitted
+feature coordinates are the same in both.
+
+### No chdir, no copying
+
+The Perl scripts `chdir` into the TIGER tree and write into it, which is why
+the module copies the whole tree per task and shuttles the 1 GB `Pfam-A.hmm`
+in and out of the shared directory under `maxForks 1`. tigerpy only reads from
+the database directory, so neither is needed.
+
+### No bedtools, no bash
+
+`tigerpy.intervals` does the interval algebra (`intersect -wo`, `-v`, `-f`,
+`-F`, `-e`, `merge -s -c -o collapse`) in memory, and `tigerpy.report` writes
+the final table directly instead of shelling out to grep/sed/cut/bedtools once
+per island per integrase.
+
+## How it was checked
+
+Each stage was run against the recorded TIGER 2.1 outputs in `tiger.zip` for
+*Agrobacterium fabrum* C58 and diffed. These came out **byte-identical**:
+
+| File | Stage | Records |
+|---|---|---|
+| `trna/trna.gff` | `trna.py` | 55 |
+| `trna/tmrna/tmrna.raw.gff` | `tmrna.py` | 2 |
+| `trna/rfam/rfam.gff` | `rfam.py` | 20 |
+| `trna/rfind.gff` | `rfind.py` | 1 region, full re-search |
+| `trna/ttm.gff`, `trna/ttm.fa` | `tfind.py` | 56 |
+| `genome.dnaRA` | `stats.py` | 5 rows, 55 numbers |
+| `resolve3.gff` | `resolve.py` | 3 |
+| `prevScores.gff` | `resolve.py` | 3 |
+| `<prefix>_TIGER2_final.table.out` | `report.py` | 3 |
+
+`introns.gff` matches on every field except the three noted above, and the
+eight spliced candidates it feeds to tRNAscan-SE are byte-identical to the
+Perl's `spliced.fa`.
+
+The comparative half (`core.py`, `tiger.py`, `merge.py`) was exercised against
+a synthetic reference genome — C58 contig_1 with the 30 kb island excised —
+and recovered the planted element at the same length and crossover the
+islander half found. It still needs a run against the real 8 GB reference
+database.
+
+`pytest` covers the pure-Python logic: Perl-compatible number formatting, both
+scoring formulas, the interval algebra, the typing thresholds and type table,
+and the final table's layout.
+
 ```
-<sub> Note: if you made the "path to TIGER"/bin a system-wide executable by enabling execute with chmod and adding the path to your bash profile, you will not need to specify perl (perl "path to TIGER"/bin/tiger.pl) or use the path to the script in your launch command. If not, you will need to call the program as: cd "path to out directory containing singular .fa file" ; perl "path to TIGER"/bin/tiger.pl -verbose -db "path to reference genome database and database prefix" -fasta "fasta file name".
-
-To rerun this program, delete 'genome.island.nonoverlap.gff'
-
-## Merging and Typing Island Lists
-TIGER and Islander are complementary software which each produce an island output. Two additional software are required to have the complete island output. Resolve merges TIGER and Islander output files into one. Typing takes the resolved file and adds additional information including what type (phage, integrative conjugative element, or unknown), and produced fasta and gff files for each GI. 
-
-From your Conda Environment:
-```bash
-conda activate Tiger
+pip install -e .
+pytest
 ```
 
-```bash
-cd <path to out directory containing genome.island.merge.gff and islander.gff files>; resolve3.pl mixed lenient genome genome.island.merge.gff islander.gff 
-```
+## Faithful quirks
 
+Several oddities in the Perl change every call if you fix them, so they are
+kept and documented where they live:
 
-```bash
-cd <path to out directory containing resolve output>; typing.pl resolve3.gff 
-```
+* `island_finder.pl` sorts islands commenting that a lower score is better,
+  but both branches of the comparison and the tiling winner treat a higher
+  `overall` as better (`islander.resolve_overlaps`).
+* `resolve.pl`'s `Bias` measures `seq[L-1:] + seq[:R]` — the complement of the
+  island plus both flanks, not the island — because the around-the-origin
+  branch is commented out (`resolve.Genome.bias`).
+* `introns.pl`'s `Acc` accumulates stem corrections onto `$loops[-1]` where
+  the otherwise identical block in `trna.pl` uses `$loops[0]`
+  (`introns.acceptor_geometry`).
+* `IntOverlap` returns a reserve integrase's *name* in the slot that normally
+  holds the integrase list (`resolve.Genome.int_overlap`).
+* The final table's columns are separated by runs of spaces, not tabs, because
+  that is what BEAV's `echo -e` emits and what its `sed 's/\s\+/\t/g'` expects.
+  Pass `--tabs` for a real TSV.
 
-### Optional ReadStepper: Examining the flank of a query sequence in readset data
- 
-ReadStepper is a simple grep-trim-sort algorithm that allows the user to examine how raw short (eg. Illumina) sequencing reads inform a given flank of a query sequence. This is useful for examining challenging regions of an assembly, for example at repetitive regions or the closure of a circular contig. The user inputs a short query sequence (a 20-mer is usually adequate) and one or more paths to a fastq file. By default the downstream flank of the query is examined, but this can be switched to the upstream flank. The first step is to grep for the query sequence and its reverse complement among the reads, orienting all hit read sequences to the sense of the query. The second step is trim the query sequence and its unexamined flank from all reads. Then query-flanking sequences are alphabetically sorted. If the flanking sequence is single-copy, the sorted sequences should form a single horn with some noise due to occasional sequence errors. If the query sequence is from a repetitive sequence with two different right flanks, two horns will be produced (as in Fig. S1 of the reference).
+Two things were deliberately not kept:
 
-Reference: Hudson CM, Bent ZW, Meagher RJ, Williams KP. 2014. Resistance determinants and mobile genetic elements of an NDM-1 encoding Klebsiella pneumoniae strain. PLoS One 9:e99209
+* `resolve.pl` has a leftover `die if scalar @cuts > 5` that aborts the run on
+  any tandem cut into more than five pieces; here that is a warning.
+* Perl hash iteration is pseudo-random, so several loops in `resolve.pl` visit
+  islands and tandems in an arbitrary order. This port uses insertion order
+  throughout, which makes a run reproducible.
 
-Usage:
-```
-perl readstepper.pl -q query_seqence seqencing_read_file
-```
-optional arguments:
--f flank to extend: l=left r=right
--s suppress extensions below this length
--c case of read sequence: u=upper-case, l=lower-case
+## The nf-core-beav module
 
- 
+`nf/tiger/` and `nf/clonetiger/` replace `modules/local/tiger/tiger/` and
+`modules/local/tiger/clonetiger/`. Copy this package to
+`modules/local/tiger/tiger/tigerpy/` (the module calls it with
+`PYTHONPATH=${moduleDir}`), or install it into the environment and call
+`tigerpy` directly.
 
-## Output files
-There are numerous output files generated from TIGER and Islander pipeline. Many of these are only needed if you plan to rerun the software. This guide will describe the 4 main output files
+`nf/CALLSITE-CHANGES.md` has the two small diffs that go with them, in
+`precheckinstall.nf` and `annotatebacterialassembly.nf`. Both follow from the
+same change: `Pfam-A.hmm` now lives in the TIGER `db/` directory and is read
+in place, so the module no longer takes it as an input, nothing is moved per
+task, and `maxForks 1` can go. clonetiger keeps only its two downloads — the
+`gcc ... aragorn1.1.6.c` compile, the `tiger.patch2` application and the
+`sed` pass over `bin/*.pl` are all gone, since no Perl is run.
 
-TIGER
-1. Genome.island.merge.gff: 9 column gff file. [1] DNA accession, [2] TIGER software, [3] island, [4] Left coordinate, [5] Right coordinate, [6] Support, [7] GI direction, [8] empty, [9] ID=GI name (nickname.length(kbp).site); brief= length(kbp).site; coord= GI location (note cross will have + with both contigs); compose=simple, cross, circle; lenth=size in bp; context=site of integration; flanks=integration site data; flip=; bitsum=; gnm=reference genome example ;crossover=length of crossover site; int= which integrase type (Y=tyrosine, S=serine) and location;mid=; side=; end0=; end1=; OL=; OR=; OU=; mobQ1=; mobQ2;  IS=;ISoverlap=;transposon=;ISidentical=;q1=query of left size; q2=query for right size; q1identity=identity of query 1 on reference genome; q2identity= identity of query 2 on reference genome;  isleLseq=attL sequence and flank; unintSeq=attB sequence from reference; isleRseq=attR sequence and flank; mean=false positive mean score;SD=false positive standard deviation; deltaint=delta integrase score; foreign=foreignness score; housekeep=housekeeping score; hypoth=hypothetical score; delta_GC=GC change score; dinuc=dinucleotide score; islrScore=false positive score for island; compScore=overall false positive score; taxid=gencode=genetic code; replicon=; qlen=query length; ints=integrase list; idok=check of ID name; gnmok=check genome; db=refernce database; reject= did this reject any GIs;positive=;status=relation to other GIs
-Islander
+## Layout
 
-2. Islander.gff: 9 column gff file. [1] DNA accession, [2] island_finder, [3] genomic_island, [4] Left coordinate, [5] Right coordinate, [6] Score, [7] GI direction, [8] empty, [9] ID= length(kb).t(m)RNA site; trna= which tRNA is integrated; int_site=; int_site_type=; trna_dupe= L=; R=; tRNA_len= length of tRNA; tRNA_aaa=tRNA amino acid 3 letter code; tRNA_aa=tRNA 1 letter code; A_site=; J_site=; questionable=; qStart= query start; qEnd=query end; hitStart=GI start; hitEnd=GI end; percent_id=how similar query and hit; bit_score=; size=length of GI; group=; segment=; origin=; proximal=; distal=; isleLseq= attL sequence and flank; isleRseq= attR sequence and flank; deltaint=delta integrase score; foreign=foreignness score; housekeep=housekeeping score; hypoth=hypothetical score; delta_GC=GC change score; dinuc=dinucleotide score; intList=integrase list; intCoords= coordinates of integrase
+| Module | Replaces |
+|---|---|
+| `seqio` | FASTA/GFF IO |
+| `external` | every external binary call |
+| `intervals` | bedtools |
+| `annotate` | prokka + `tater.pl` + `dom_to_gff.pl` |
+| `mobility` | `integrase_finder.pl`, `tater.pl::CollectGff` |
+| `trna`, `tmrna`, `rfam`, `rfind`, `tfind` | `trna.pl`, `tmrna.pl`, `rfam.pl`, `rfind.pl`, `tfind.pl` |
+| `introns` | `introns.pl` |
+| `stats` | `relAbun.pl`, `dnaStats.pl` |
+| `islander` | `island_finder.pl` |
+| `core`, `tiger`, `merge` | `tigercore.pl`, `tiger.pl`, `merge.pl` |
+| `resolve` | `resolve.pl` |
+| `typing_stage` | `typing.pl`, `ice.pl`, `phage.pl`, `gff2fa.pl`, `splitFa.pl`, `makejobs.pl` |
+| `report` | the bash loop in the nf module |
+| `pipeline`, `cli` | `islander.pl`, `tiger.pl` orchestration |
 
-Resolve
-1. resolve3.gff: 9 column gff file. [1] DNA accession, [2] Software that called GI, [3] island, [4] Left coordinate, [5] Right coordinate, [6] false positiveScore, [7] GI direction, [8] %support  [9] ID=GI name (nickname.length(kbp).site); target= integration site; coord= GI location (note cross will have + with both contigs); compose=simple, cross, circle; isleLseq=attL sequence and flank; unintSeq=attB sequence from reference; isleRseq=attR sequence and flank; gnm=reference genome example; OL=; OU=; OR=; crossover=length of crossover site; idok=check of ID name; gnmok=check genome; db=reference database;OLL=;OLR=;ORL=;ORR=;center=; supp= support score; ints= which integrase type (Y=tyrosine, S=serine) and location;deltaside= which side the integrase is on ; Lenth=size in bp; deltaint=delta integrase score; foreign=foreignness score; housekeep=housekeeping score; hypoth=hypothetical score; delta_GC=GC change score; dinuc=dinucleotide score;overall=composite of false positive score; log score= calculated false positive score; rejectees=GIs rejected by this GI;rejected_by=was this rejected and by which GI;tandem=is this in a tandem GI; tandem_power=how many in tandem;tandem_pos=what number is this GI;
+## Requirements
 
-Typing
-1. islesFinal.gff: 9 column gff file. [1] DNA accession, [2] Software that called GI, [3] island, [4] Left coordinate, [5] Right coordinate, [6] false positiveScore, [7] GI direction, [8] %support  [9] ID=GI name (nickname.length(kbp).site); supp= support score;intLongest=length of longest integrase amino acid; compose=simple, cross, circle; coord= GI location (note cross will have + with both contigs);crossover=length of crossover site;type=What kind of GI (phage,ICE,other); phage=phage score; ice=ICE score; source=which software; OLL=;OLR=;ORL=;ORR=; isleLseq= attL sequence and flank; unintSeq=attB sequence from reference; isleRseq=attR sequence and flank; gnm=reference genome example; ints= which integrase type (Y=tyrosine, S=serine) and location;deltaside= which side the integrase is on ; Lenth=size in bp; deltaint=delta integrase score; foreign=foreignness score; housekeep=housekeeping score; hypoth=hypothetical score; delta_GC=GC change score; dinuc=dinucleotide score; tandem=is this in a tandem GI; tandem_power=how many in tandem;tandem_pos=what number is this GI; idok=check of ID name; typeok=is this typed; gnmok=check genome; db=reference database;
-
-
-## Contact
-Please leave an issue on this GitHub repo or reach out to Kelly Williams (kpwilli at sandia dot gov) or Katie Mageeney (cmmagee at sandia dot gov) for questions or assistance.
-
+Python 3.10+, no Python dependencies. External tools: ARAGORN >= 1.2.36,
+tRNAscan-SE 2.x, Infernal, HMMER 3.x, BLAST+, pftools (`pfscan`, for the Xer
+check). Data: the TIGER 2.1 `db/` directory and Pfam-A 25.0.

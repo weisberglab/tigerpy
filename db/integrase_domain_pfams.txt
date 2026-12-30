@@ -16,9 +16,3 @@ PF14657 Integrase_AP2   AP2-like DNA-binding integrase domain                   
 PF14882 PHINT_rpt	Phage-integrase repeat unit                                     PHAGE2
 PF12482 DUF3701 Phage integrase protein                                 PHAGE
 PF12167 DUF3596 Domain of unknown function (DUF3596)              PHAGE
-PF18644 Phage_int_SAM_6
-PF09003 Arm-DNA-bind_1
-PF12167 Arm-DNA-bind_2
-PF13356 Arm-DNA-bind_3
-PF14657 Arm-DNA-bind_4
-PF17293 Arm-DNA-bind_5

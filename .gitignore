@@ -1,2 +1,3 @@
 Pfam*
 .DS_Store
+src/tigerpy/__pycache__/

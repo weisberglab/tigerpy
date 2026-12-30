@@ -177,8 +177,10 @@ def merge_ice_domains(
             str(ice_hmm), str(faa),
         ])
     extra: dict[str, list[tuple[str, float]]] = {}
-    for dom in annotate.parse_domtbl(out):
-        extra.setdefault(dom.target, []).append((dom.family, dom.score))
+    # parse_domtbl yields plain tuples:
+    # (target, query_hmm, domain_score, hmm_from, hmm_to, ali_from, ali_to)
+    for target, family, score, *_ in annotate.parse_domtbl(out):
+        extra.setdefault(target, []).append((family, score))
     if not extra:
         return
     for lst in genes.values():

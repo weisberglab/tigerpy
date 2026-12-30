@@ -239,6 +239,33 @@ def blast_db_ready(db: Path | str) -> bool:
     return result.returncode == 0
 
 
+DB_INDEX_SUFFIXES = (".nal", ".ndb", ".nin")
+FASTA_SUFFIXES = (".fna", ".fa", ".fasta", ".fsa", ".ffn")
+
+
+def resolve_db_in_dir(directory: Path) -> Path | None:
+    """Find the BLAST database, or a FASTA to format, inside a directory.
+
+    Nextflow stages a database directory as a directory, so ``--blastdb`` is
+    quite often a folder rather than the database's path prefix.  Prefer a
+    formatted database; fall back to a lone FASTA.
+    """
+    directory = Path(directory)
+    for suffix in DB_INDEX_SUFFIXES:
+        for hit in sorted(directory.glob(f"*{suffix}")):
+            stem = hit.with_suffix("")
+            # Multi-volume databases are named db.00.nin, db.01.nin, ...
+            if stem.suffix[1:].isdigit():
+                stem = stem.with_suffix("")
+            if blast_db_ready(stem):
+                return stem
+    for suffix in FASTA_SUFFIXES:
+        candidates = sorted(directory.glob(f"*{suffix}"))
+        if len(candidates) == 1:
+            return candidates[0]
+    return None
+
+
 def ensure_nucl_db(
     db: Path | str,
     *,
@@ -258,6 +285,19 @@ def ensure_nucl_db(
     db = Path(db)
     if blast_db_ready(db):
         return db
+    if db.is_dir():
+        found = resolve_db_in_dir(db)
+        if found is None:
+            listing = ", ".join(sorted(p.name for p in db.iterdir())) or "(empty)"
+            raise ToolError(
+                f"BLAST database {db} is a directory with no usable database "
+                f"in it. Looked for a formatted database (.nal/.ndb/.nin) and "
+                f"for a single FASTA. It holds: {listing}"
+            )
+        log.info("resolved reference database inside %s to %s", db, found)
+        if blast_db_ready(found):
+            return found
+        db = found
     if not db.is_file():
         raise ToolError(
             f"BLAST database {db} is not formatted and is not a file that "

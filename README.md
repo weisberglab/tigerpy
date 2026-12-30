@@ -1,7 +1,5 @@
 # tigerpy
 
-## AI Disclaimer: This rewrite was entirely written by Claude using Opus 5 and verified by humans.
-
 A Python rewrite of [TIGER 2.1](https://github.com/sandialabs/TIGER), the tool
 BEAV uses to find integrative and conjugative elements (ICEs), prophages and
 IMEs in bacterial genomes.

@@ -13,6 +13,7 @@ already present unless ``--force`` is given.
 from __future__ import annotations
 
 import argparse
+import gzip
 import logging
 import os
 import sys
@@ -105,6 +106,50 @@ def cmd_table(args: argparse.Namespace) -> int:
     return 0
 
 
+NUCL_CHARS = set("ACGTUNRYSWKMBDHVacgtunryswkmbdhv-.*")
+
+
+def _first_sequence(path: Path, max_lines: int = 200) -> str:
+    """The first record's residues, enough of them to tell DNA from protein."""
+    seq: list[str] = []
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt") as handle:
+        seen_header = False
+        for n, line in enumerate(handle):
+            if n > max_lines:
+                break
+            if line.startswith(">"):
+                if seen_header:
+                    break
+                seen_header = True
+                continue
+            seq.append(line.strip())
+    return "".join(seq)
+
+
+def check_input_types(fna: Path, faa: Path) -> None:
+    """Fail early when --fna and --faa have been handed over the wrong way.
+
+    A swapped pair otherwise runs for several minutes before dying somewhere
+    unhelpful, and in a Nextflow module the channel order is easy to get
+    wrong.  The test is crude on purpose: a nucleotide FASTA is almost
+    entirely ACGTUN, a protein FASTA is not.
+    """
+    for label, path, want_nucl in (("--fna", fna, True), ("--faa", faa, False)):
+        seq = _first_sequence(Path(path))
+        if not seq:
+            raise SystemExit(f"{label} {path}: no sequence found in the first record")
+        frac = sum(c in NUCL_CHARS for c in seq) / len(seq)
+        is_nucl = frac > 0.9
+        if is_nucl != want_nucl:
+            found, expected = ("protein", "nucleotide") if want_nucl else ("nucleotide", "protein")
+            raise SystemExit(
+                f"{label} {path} looks like {found}, not {expected} "
+                f"({frac:.0%} nucleotide characters in the first record). "
+                "Check the order of the --fna/--gff/--faa arguments."
+            )
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     """Everything, in the order the nf-core-beav module runs it."""
     cfg = _config(args)
@@ -116,10 +161,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     cfg.outdir.mkdir(parents=True, exist_ok=True)
     external.check_tools()
     external.check_aragorn()
+    check_input_types(Path(cfg.fna), Path(cfg.faa))
 
     # Tools such as tRNAscan-SE drop scratch files in the current directory;
     # on a network mount that can make its isotype scan fail silently, so
     # every stage runs with the output directory as its working directory.
+    # Resolve the reference database against the directory tigerpy was
+    # started in.  Everything below runs with cfg.outdir as the working
+    # directory, so a relative --blastdb would otherwise be looked up inside
+    # the output directory.
+    blastdb = Path(args.blastdb).resolve() if args.blastdb else None
+
     previous = Path.cwd()
     os.chdir(cfg.outdir)
     try:
@@ -143,7 +195,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 genome_fasta=genome_copy,
                 gff_path=cfg.outdir / "genome.gff",
                 reference_db=external.ensure_nucl_db(
-                    Path(args.blastdb).resolve(),
+                    blastdb,
                     build_dir=cfg.outdir,
                     allow_build=not args.no_makeblastdb),
                 stats=stats, db=db, nickname=cfg.nickname,
